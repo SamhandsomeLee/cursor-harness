@@ -1,0 +1,51 @@
+# ============================================================
+# Python 后端项目的 harness.yaml 示例
+# ============================================================
+
+project_type: "web-backend"
+risk_tier: "production"
+
+stacks:
+  - python
+
+verify:
+  python:
+    # 使用 uv 作为包管理(如果用 poetry 就换成 poetry run)
+    type_check: "uv run mypy src/"
+    lint: "uv run ruff check src/ tests/"
+    format_check: "uv run ruff format --check src/ tests/"
+    test: "uv run pytest -x --tb=short"
+
+protected_paths:
+  - ".cursor/hooks/**"
+  - ".cursor/rules/**"
+  - ".cursor/agents/**"
+  - ".cursor/commands/**"
+  - ".cursor/hooks.json"
+  - "scripts/harness/**"
+  - "harness.yaml"
+
+  # Python 项目常见的保护项
+  - ".env*"                       # 环境变量不要乱改
+  - "pyproject.toml"              # 改依赖要 explicit,不要 agent 顺手改
+  - "uv.lock"
+  - "alembic/versions/**"         # 数据库迁移历史不可改
+  - "docker-compose.yml"
+  - "Dockerfile"
+  - ".github/workflows/**"        # CI 配置
+
+model_policy:
+  planning: "claude-sonnet"       # 业务项目用 sonnet 足够
+  implementation: "composer-2"
+  verification: "claude-sonnet"
+  review: "claude-sonnet"
+
+hooks:
+  consecutive_fail_threshold: 3
+
+project_specific:
+  python_version: "3.12"
+  framework: "FastAPI"
+  orm: "SQLAlchemy 2.0 + Alembic"
+  test_framework: "pytest"
+  package_manager: "uv"

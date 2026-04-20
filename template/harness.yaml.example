@@ -1,0 +1,105 @@
+# ============================================================
+# harness.yaml - 项目对 harness 系统的声明(接口契约)
+#
+# 复制到项目根目录并改名为 harness.yaml,按项目实际情况填写。
+# 每个字段的含义和可选值见下方注释。
+# ============================================================
+
+# 项目类型标签(仅用于文档/人类识别,不影响 harness 行为)
+# 常见值:embedded / web-backend / web-frontend / cli-tool /
+#        data-science / library / mobile-app
+project_type: "web-backend"
+
+# 风险等级(影响 hook 严格度,目前 harness 不强制使用此字段,
+# 留作未来扩展)
+# - experimental: 实验性,允许更多灵活性
+# - production: 线上项目,严格
+# - safety-critical: 安全关键,最严格(医疗/金融/嵌入式)
+risk_tier: "production"
+
+# ------------------------------------------------------------
+# stacks: 项目用到的技术栈
+# 每个 stack 对应 scripts/harness/verify-<stack>.sh
+# ------------------------------------------------------------
+stacks:
+  - python
+  # - c-embedded
+  # - typescript
+  # - go
+  # - rust
+
+# ------------------------------------------------------------
+# verify: 每个 stack 的验证命令
+# 留空则 verify 脚本会使用默认值(如 mypy / pytest 等)
+# ------------------------------------------------------------
+verify:
+  python:
+    # 类型检查命令。为空则用默认 "python -m mypy ."
+    type_check: "uv run mypy src/"
+    # Lint 命令
+    lint: "uv run ruff check src/ tests/"
+    # 格式检查(只检查,不修改)
+    format_check: "uv run ruff format --check src/ tests/"
+    # 测试命令
+    test: "uv run pytest -x --tb=short"
+
+  # 如果启用了嵌入式栈,取消下方注释
+  # c-embedded:
+  #   build: "cmake --build build --parallel"
+  #   analyze: "cppcheck --enable=warning,style --error-exitcode=1 --quiet src/"
+  #   format_check: "find src -name '*.c' -o -name '*.h' | xargs clang-format --dry-run --Werror"
+  #   elf_path: "build/firmware.elf"
+  #   size_limit_bytes: 524288    # 512 KB Flash
+  #   # 可选:host-side unit test
+  #   test: "cd test && cmake --build build && ctest"
+
+  # typescript:
+  #   type_check: "npx tsc --noEmit"
+  #   lint: "npx eslint --max-warnings=0 src/"
+  #   format_check: "npx prettier --check src/"
+  #   test: "npx vitest run --reporter=dot"
+
+# ------------------------------------------------------------
+# protected_paths: 受保护的路径(通配符)
+# 匹配的文件被 shell 命令修改时,hook 会 ask 确认
+# ------------------------------------------------------------
+protected_paths:
+  # harness 自身一律保护(重要)
+  - ".cursor/hooks/**"
+  - ".cursor/rules/**"
+  - ".cursor/agents/**"
+  - ".cursor/commands/**"
+  - ".cursor/hooks.json"
+  - "scripts/harness/**"
+  - "harness.yaml"
+  # 项目特定的保护路径(按项目填)
+  - ".env*"
+  # - "alembic/versions/**"    # 数据库迁移
+  # - "startup_*.s"            # 嵌入式启动代码
+  # - "linker/**/*.ld"         # 链接脚本
+
+# ------------------------------------------------------------
+# model_policy: 每个阶段建议用什么模型
+# (目前 harness 不自动切换 Cursor 的模型,此字段用作 /command 里
+# 的提示——让使用者知道某个阶段该手动切到哪个模型)
+# ------------------------------------------------------------
+model_policy:
+  planning: "claude-opus-or-sonnet"    # /breakdown, /plan, /sync-tasks
+  implementation: "composer-2"          # /implement
+  verification: "claude-sonnet"         # /review, verifier subagent
+  review: "claude-sonnet"               # /review 最终审查
+
+# ------------------------------------------------------------
+# hooks: hook 行为的可调参数
+# ------------------------------------------------------------
+hooks:
+  # shell 命令连续失败多少次触发熔断警告(agentMessage)
+  consecutive_fail_threshold: 3
+
+# ------------------------------------------------------------
+# (可选)project_specific: 你自己的字段
+# harness 不读这一节,但可以给项目内其他工具用
+# ------------------------------------------------------------
+# project_specific:
+#   python_version: "3.12"
+#   deploy_target: "kubernetes"

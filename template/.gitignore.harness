@@ -1,0 +1,25 @@
+# harness 运行时产生的临时/状态文件
+# 复制这段到项目的 .gitignore 末尾
+
+# ---- harness runtime state ----
+.cursor/.last-verify-ok
+.cursor/.shell-fail-count
+.cursor/edit.log
+.cursor/scope-violations.log
+
+# 当前 plan 软链(指向 .cursor/plans/task-*.md)
+# 本身不要 commit,但 task-*.md 要 commit
+.cursor/plans/current.md
+
+# ---- 通常要 commit 的 ----
+# 以下内容请 *保留* 在版本控制里:
+# .cursor/rules/
+# .cursor/commands/
+# .cursor/agents/
+# .cursor/hooks/
+# .cursor/hooks.json
+# .cursor/tasks/          (任务图是项目的正式工作产物)
+# .cursor/plans/task-*.md (plan 是任务执行的历史)
+# .cursor/plans/archive/
+# scripts/harness/
+# harness.yaml

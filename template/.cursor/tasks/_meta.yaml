@@ -1,0 +1,7 @@
+schema_version: 1
+last_synced: null
+design_doc_hash: null
+active_task: null
+
+# 任务图尚未生成。运行 /breakdown 和 /breakdown-confirm 来初始化。
+tasks: []

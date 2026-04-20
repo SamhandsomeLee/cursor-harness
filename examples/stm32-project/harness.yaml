@@ -1,0 +1,70 @@
+# ============================================================
+# STM32 嵌入式项目的 harness.yaml 示例
+# ============================================================
+
+project_type: "embedded"
+risk_tier: "production"   # 硬件项目,错误成本高
+
+stacks:
+  - c-embedded
+
+verify:
+  c-embedded:
+    # 使用 CMake + ARM GCC 工具链
+    build: "cmake --build build --parallel"
+
+    # 静态分析
+    analyze: "cppcheck --enable=warning,style,performance --error-exitcode=1 --quiet --suppress=missingIncludeSystem src/"
+
+    # clang-format 检查(需要 .clang-format 文件)
+    format_check: "find src -type f \\( -name '*.c' -o -name '*.h' \\) | xargs clang-format --dry-run --Werror"
+
+    # 镜像大小限制(STM32F103 有 512KB Flash)
+    elf_path: "build/firmware.elf"
+    size_limit_bytes: 524288
+
+    # host-side unit test(如果你有)
+    # test: "cd test && cmake --build build && ctest --output-on-failure"
+
+protected_paths:
+  # harness 自身
+  - ".cursor/hooks/**"
+  - ".cursor/rules/**"
+  - ".cursor/agents/**"
+  - ".cursor/commands/**"
+  - ".cursor/hooks.json"
+  - "scripts/harness/**"
+  - "harness.yaml"
+
+  # 嵌入式关键文件 —— 改这些可能让固件无法启动
+  - "startup_*.s"
+  - "startup_*.S"
+  - "**/*.ld"               # 链接脚本
+  - "Drivers/CMSIS/**"      # CMSIS 不该动
+  - "Drivers/STM32*_HAL_Driver/**"  # HAL 库源码也不该动
+  - "Core/Inc/stm32*_hal_conf.h"    # HAL 配置改错会连锁
+
+  # 工具链配置
+  - "Makefile"              # 如果是手写的
+  - "CMakeLists.txt"        # 顶层
+  - ".vscode/**"            # 调试配置
+
+model_policy:
+  # 嵌入式项目 —— 硬件决策错误代价高,每个阶段都用强模型
+  planning: "claude-opus"
+  implementation: "composer-2"
+  verification: "claude-opus"
+  review: "claude-opus"
+
+hooks:
+  # 嵌入式项目对失败更保守
+  consecutive_fail_threshold: 2
+
+# 项目特定元数据(harness 不读,供人类和其他工具参考)
+project_specific:
+  mcu: "STM32F103C8T6"
+  clock_source: "HSE 8MHz + PLL x9"
+  flash_size_kb: 64          # 注意和 size_limit_bytes 的关系
+  ram_size_kb: 20
+  toolchain: "arm-none-eabi-gcc 10.3"
+  ide: "STM32CubeIDE / VSCode"

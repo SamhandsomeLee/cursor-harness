@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      { "command": ".cursor/hooks/before-prompt.sh" }
+    ],
+    "beforeShellExecution": [
+      { "command": ".cursor/hooks/before-shell.sh" }
+    ],
+    "afterShellExecution": [
+      { "command": ".cursor/hooks/shell-counter.sh" }
+    ],
+    "afterFileEdit": [
+      { "command": ".cursor/hooks/after-edit.sh" }
+    ],
+    "stop": [
+      { "command": ".cursor/hooks/stop-gate.sh" }
+    ]
+  }
+}
