@@ -62,7 +62,7 @@ hooks:
 
 # 项目特定元数据(harness 不读,供人类和其他工具参考)
 project_specific:
-  mcu: "STM32F103C8T6"
+  mcu: "STM32F103ZET6"
   clock_source: "HSE 8MHz + PLL x9"
   flash_size_kb: 64          # 注意和 size_limit_bytes 的关系
   ram_size_kb: 20

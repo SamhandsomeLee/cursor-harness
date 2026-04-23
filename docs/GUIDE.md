@@ -206,12 +206,21 @@ harness 不会替你切 Cursor 内部的模型。每个阶段提示你切到什�
 | 启动任务(展 plan) | `/start-task` | Claude Sonnet | plan 决定质量 |
 | 实现 | `/implement` | Composer 2 | 执行阶段 token 大头,省钱 |
 | 验证 | `/verify` | 任意 | 脚本化,不依赖模型 |
-| 评审 | `/review` | Claude Sonnet(且**和 implement 不同**) | 独立观测器 |
+| 代码评审 | `/code-review` | Claude Sonnet(且**和 implement 不同**) | 独立观测器(代码质量维度) |
+| 评审 | `/review` | Claude Sonnet(且**和 implement 不同**) | 独立观测器(任务完成度维度) |
 | 完成 | `/complete-task` | 任意 | 机械操作 |
 | 熔断反思 | `/checkpoint` | Claude Sonnet | 需要跳出当前思维 |
 
-**关键纪律**:`/review` 用的模型必须和 `/implement` 不同,否则
-失去独立观测器的意义。如果都用 Composer 2,相当于没有 review。
+**关键纪律**:`/review` 和 `/code-review` 用的模型必须和 `/implement`
+不同,否则失去独立观测器的意义。如果都用 Composer 2,相当于没有
+review。
+
+**两种评审的分工**:
+- `/review` → verifier subagent:**任务完成度守门员**,在 `/complete-task`
+  之前做,问"按 plan 做完了吗"
+- `/code-review` → reviewer subagent:**综合代码评审**,可随时触发,问
+  "代码本身写得怎么样"(质量 / 风险 / 设计三维)
+- 两者互补不替代。典型序列:`/verify → /code-review(可选) → /review → /complete-task`
 
 ### 3.3 任务状态的管理
 
@@ -423,7 +432,8 @@ rule 是软约束,**Cursor 的模型不一定遵守 alwaysApply**(这是 Cursor
 /start-task <id>       启动一个任务          (Sonnet)
 /implement             执行实现              (Composer 2)
 /verify                跑验证脚本            (任意)
-/review                独立审查              (Sonnet, != implement 模型)
+/code-review           综合代码评审(可选)    (Sonnet, != implement 模型)
+/review                任务完成度审查        (Sonnet, != implement 模型)
 /complete-task         完成并状态流转        (任意)
 /pause-task            暂停当前任务
 /abandon-task          放弃当前任务          (要填原因)

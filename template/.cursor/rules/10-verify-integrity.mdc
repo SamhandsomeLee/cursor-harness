@@ -1,0 +1,134 @@
+---
+alwaysApply: true
+description: 验证输出完整性与根因诊断纪律（与 90-verify-discipline.mdc 互补）
+---
+
+# 验证输出完整性与根因诊断
+
+## 1. 脚本输出必须落盘后再贴，不允许"凭记忆/凭推断"汇报
+
+跑 `scripts/harness/*.sh` 时，**必须**把 stdout + stderr 合并后
+重定向/`tee` 到 `.cursor/` 下的已知日志文件。汇报时贴的是 `cat`
+那个落盘文件的内容。
+
+落盘文件约定（`.gitignore` 里应一并忽略）：
+
+| 脚本 | 落盘路径 |
+|---|---|
+| `scripts/harness/verify-*.sh` | `.cursor/.last-verify.log` |
+| `scripts/harness/scope-check.sh` | `.cursor/.last-scope-check.log` |
+
+标准调用姿势（必须用 Git Bash，不走 WSL）：
+
+    bash scripts/harness/verify-embedded.sh 2>&1 | tee .cursor/.last-verify.log
+    echo "__verify_exit__=${PIPESTATUS[0]}" >> .cursor/.last-verify.log
+
+    bash scripts/harness/scope-check.sh 2>&1 | tee .cursor/.last-scope-check.log
+    echo "__scope_exit__=${PIPESTATUS[0]}" >> .cursor/.last-scope-check.log
+
+汇报时贴给用户的必须是该日志文件的原文末尾（含 `__*_exit__` 那一行），
+不得改写、不得总结、不得补充示意性"应当如此"的片段。
+
+违反该条的典型症状（曾经实际发生过，须警惕）：
+
+- 编造 scope-check 的违规路径列表，让列表看起来更符合"大工作区
+  多任务混合"的想象。
+- 脚本明明被 `yq` 缺失打到 SKIPPED，却报告成一个与键名格式有关的
+  "合理"根因，而不是贴 `command -v yq` 的真实输出。
+
+## 2. 工具/环境存在性必须**先实证**再断言
+
+在声明"某工具未安装"、"脚本 SKIPPED 是因为 X"、"某键名解析方式不
+对"之前，先跑并贴一条最小可复现命令的输出，例如：
+
+    command -v yq && yq --version
+    command -v make
+    command -v arm-none-eabi-size
+    bash -c 'source scripts/harness/lib/common.sh; echo "[$(yaml_get .verify.c-embedded.build)]"'
+
+不允许用"通常需要…"、"一般来说…"、"据我所知…"做根因断言。
+
+## 3. `verify-*.sh` 输出里 SKIPPED 占比高要主动上报
+
+`run_check` 会把 FAIL 累加到 `FAILED`；`run_optional` 把"工具缺失"
+视为 SKIPPED 但**不**累加。因此**全 SKIPPED 仍 exit 0** 完全可能
+发生，`.cursor/.last-verify-ok` 也会被写出。
+
+规则：
+
+- 当 `.cursor/.last-verify.log` 里 `SKIPPED` 行数 ≥ 2，或该 stack
+  的"最硬一项"（例如 c-embedded 的 `embedded build`、python 的
+  `pytest`）是 SKIPPED，**即使 exit 0**，也**必须**在汇报里明确地
+  写一行：
+
+      [warn] 验证实际未跑：以下关键步被 SKIPPED —— <list>；
+      在修复这些之前不得声明"验证通过"。
+
+- 不得仅凭 `exit 0` 或 `.cursor/.last-verify-ok` 的存在就向用户
+  说"验证通过"。
+
+## 4. `scope-check.sh` 失败时，禁止"扩 Scope 糊弄通过"
+
+反模式清单（任何一条都视为违规）：
+
+- 把 `git status` 里的全部文件原样抄进 plan 的 `## Scope`，让
+  scope-check 机械通过。
+- 把与当前任务无关的历史 dirty 文件（如上一任务遗留、IDE 生成、
+  其他模块改动）加入本 plan 的 Scope。
+- 通过 `git add -A && git commit` 把无关改动合进当前 task 的
+  commit，从而"消除" scope-check 的抱怨。
+
+正确的处置顺序：
+
+1. 先查那些"违规"路径是什么时候出现的 —— 跑 `git log -1 --
+   <path>`、`git diff <path>` 确认是本任务产生还是历史遗留。
+2. 若不属于当前任务：**汇报给用户**，让用户决定 stash / checkout /
+   单独另开分支提交 —— 不由 agent 擅自处理。
+3. 若属于当前任务但漏写 Scope：补进 `## Scope`，并在 Scope 小节
+   **之外**的段落里说明为什么需要改它。
+
+## 5. plan 的 `## Scope` 小节格式约束
+
+`scripts/harness/scope-check.sh` 的 awk 只做两件清洗：**剥反引号**、
+**剥前后空白**。其他所有字符（em-dash、中文括号、注释、尾随空格以
+外的字符）都会留在提取结果里，导致与 `git status` 的纯路径对不上。
+
+plan 的 `## Scope` 小节每一行必须严格满足：
+
+    - path/to/file.ext
+
+**不允许**的写法（scope-check 会误判违规，历史已多次踩到）：
+
+    - `path/to/file.ext` — 任何说明
+    - `path/to/file.ext`（说明）
+    - path/to/file.ext  # 注释
+    - path/to/file.ext  ——  说明
+    - "path with spaces.ext" — 说明
+
+如需给每个路径附带"这次改什么"，写在：
+
+- `## 方法` 小节（每一步本来就会引用具体文件），**或**
+- 紧挨 Scope 的 `> **Scope 之外的说明**：…` 引用块。
+
+`/start-task` 命令所触达的两条 `.cursor/` 任务流文件一般也需要显式
+列入 Scope（scope-check 的内置白名单只覆盖 `_meta.yaml`、`INDEX.md`、
+`current.md`、`archive/*`，**不**覆盖 `task-<id>-v1.md` 和
+`.cursor/tasks/<milestone>/<id>-*.md`）。
+
+## 6. shell 选择：Git Bash，不走 WSL
+
+Windows 下存在两个 `bash` 可执行：
+
+- `C:\Windows\System32\bash.exe` —— WSL 启动器，**不继承** Windows
+  PATH，看不到 `C:\msys64\mingw64\bin\yq.exe`、CubeIDE 的 `make` /
+  `arm-none-eabi-*`。在此 shell 下跑 harness 脚本会大面积 SKIPPED。
+- `E:\Git\bin\bash.exe`（或等价 Git for Windows 安装路径） ——
+  继承 Windows PATH，工具链可见。
+
+跑 verify / scope-check 之前先确认：
+
+    command -v bash    # 应解析到 /usr/bin/bash（Git Bash 内部视角）
+
+若 `command -v bash` 返回 `/mnt/c/Windows/System32/bash`（或直接是
+`C:/Windows/...`），**停止**跑脚本，向用户汇报"当前 shell 是 WSL，
+harness 脚本请改在 Git Bash 中执行"。
